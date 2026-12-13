@@ -1,26 +1,46 @@
+"""Q3: a Pandas table of student marks with totals, percentages and letter grades."""
+
 import pandas as pd
-data = {
-    'Name': ['John', 'Emma', 'Alice', 'Bob'],
-    'Math': [88, 92, 74, 61],
-    'Physics': [79, 85, 90, 55],
-    'Chemistry': [90, 70, 68, 49]
-}
-df = pd.DataFrame(data)
-df['Total'] = df[['Math', 'Physics', 'Chemistry']].sum(axis=1)
-df['Percentage'] = (df['Total'] / 3).round(2)
-def get_grade(p):
-    if p >= 90:
-        return 'A'
-    elif p >= 75:
-        return 'B'
-    elif p >= 60:
-        return 'C'
-    elif p >= 50:
-        return 'D'
-    else:
-        return 'F'
-df['Grade'] = df['Percentage'].apply(get_grade)
-print("Student DataFrame:")
-print(df)
-print("\nStudents with Percentage >= 70:")
-print(df[df['Percentage'] >= 70])
+
+SUBJECTS = ["Math", "Physics", "Chemistry"]
+MAX_MARKS_PER_SUBJECT = 100
+
+
+def get_grade(percentage):
+    """Map a percentage to a letter grade: A >= 90, B >= 75, C >= 60, D >= 50, otherwise F."""
+    if percentage >= 90:
+        return "A"
+    if percentage >= 75:
+        return "B"
+    if percentage >= 60:
+        return "C"
+    if percentage >= 50:
+        return "D"
+    return "F"
+
+
+def grade_table(df, subjects=SUBJECTS):
+    """Return a copy of ``df`` with Total, Percentage (2 d.p.) and Grade columns added."""
+    out = df.copy()
+    out["Total"] = out[subjects].sum(axis=1)
+    out["Percentage"] = (out["Total"] / (MAX_MARKS_PER_SUBJECT * len(subjects)) * 100).round(2)
+    out["Grade"] = out["Percentage"].apply(get_grade)
+    return out
+
+
+def main():
+    df = pd.DataFrame({
+        "Name": ["John", "Emma", "Alice", "Bob"],
+        "Math": [88, 92, 74, 61],
+        "Physics": [79, 85, 90, 55],
+        "Chemistry": [90, 70, 68, 49],
+    })
+    graded = grade_table(df)
+    print("Student DataFrame:")
+    print(graded)
+    print("\nStudents with Percentage >= 70:")
+    print(graded[graded["Percentage"] >= 70])
+
+
+if __name__ == "__main__":
+    main()
