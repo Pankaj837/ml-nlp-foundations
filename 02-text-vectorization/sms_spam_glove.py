@@ -1,56 +1,86 @@
-import gensim.downloader as api
-import pandas as pd
-import numpy as np
+"""SMS spam detection: stop-word removal, averaged GloVe (100-d) word vectors, logistic regression.
+
+Needs ``spam.csv`` (SMS Spam Collection, columns v1/v2 or Label/Message) next to this script. The NLTK stop-word list
+and the GloVe vectors are downloaded on first run.
+"""
+
 import re
-import nltk
-from nltk.corpus import stopwords
-from sklearn.model_selection import train_test_split
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.model_selection import train_test_split
 
-nltk.download('stopwords')
+DATA_PATH = Path(__file__).resolve().parent / "spam.csv"
+SEED = 42
 
-def preprocess_sms(text):
-    text = text.lower()
-    text = re.sub(r'[^\w\s]', '', text)
-    tokens = text.split()
-    tokens = [word for word in tokens if word not in stopwords.words('english')]
-    return tokens
 
-def avg_word2vec(tokens, model):
-    dim = model.vector_size
+def load_stop_words():
+    """English stop words from NLTK as a set (fast membership tests)."""
+    import nltk
+    from nltk.corpus import stopwords
+
+    nltk.download("stopwords", quiet=True)
+    return set(stopwords.words("english"))
+
+
+def preprocess_sms(text, stop_words):
+    """Lower-case, strip punctuation, split on whitespace and drop stop words."""
+    text = re.sub(r"[^\w\s]", "", text.lower())
+    return [word for word in text.split() if word not in stop_words]
+
+
+def avg_word_vector(tokens, model):
+    """Mean of the embeddings of the tokens the model knows; a zero vector if it knows none."""
     vectors = [model[word] for word in tokens if word in model]
-    return np.mean(vectors, axis=0) if vectors else np.zeros(dim)
+    return np.mean(vectors, axis=0) if vectors else np.zeros(model.vector_size)
 
-# Load SMS Spam dataset (columns: Label, Message)
-df_sms = pd.read_csv('spam.csv', encoding='latin-1')
-# Check and rename columns if needed
-if 'v1' in df_sms.columns and 'v2' in df_sms.columns:
-    df_sms = df_sms[['v1', 'v2']]
-    df_sms.columns = ['label', 'message']
-elif 'Label' in df_sms.columns and 'Message' in df_sms.columns:
-    df_sms = df_sms[['Label', 'Message']]
-    df_sms.columns = ['label', 'message']
-else:
+
+def load_sms(path=DATA_PATH):
+    """Read the SMS Spam Collection CSV into a DataFrame with 'label' and 'message' columns."""
+    if not Path(path).is_file():
+        sys.exit(
+            f"{path} not found. Download the SMS Spam Collection as spam.csv "
+            "(e.g. https://www.kaggle.com/datasets/uciml/sms-spam-collection-dataset) and place it next to this script."
+        )
+    df = pd.read_csv(path, encoding="latin-1")
+    for label_col, message_col in (("v1", "v2"), ("Label", "Message")):
+        if {label_col, message_col} <= set(df.columns):
+            return df[[label_col, message_col]].set_axis(["label", "message"], axis=1)
     raise ValueError("CSV must contain columns 'v1' and 'v2' or 'Label' and 'Message'.")
 
-df_sms['tokens'] = df_sms['message'].apply(preprocess_sms)
 
-# Load a small pretrained embedding model (GloVe 100d)
-w2v_model = api.load('glove-wiki-gigaword-100')  # Downloads automatically, 100D
+def predict_message_class(clf, w2v_model, stop_words, message):
+    """Classify one raw message as 'spam' or 'ham'."""
+    vector = avg_word_vector(preprocess_sms(message, stop_words), w2v_model).reshape(1, -1)
+    return "spam" if clf.predict(vector)[0] == 1 else "ham"
 
-df_sms['vector'] = df_sms['tokens'].apply(lambda x: avg_word2vec(x, w2v_model))
-X_sms = np.vstack(df_sms['vector'])
-y_sms = df_sms['label'].map({'ham': 0, 'spam': 1})
 
-X_train_sms, X_test_sms, y_train_sms, y_test_sms = train_test_split(X_sms, y_sms, test_size=0.2, random_state=42)
-clf_sms = LogisticRegression(max_iter=1000)
-clf_sms.fit(X_train_sms, y_train_sms)
-y_pred_sms = clf_sms.predict(X_test_sms)
-print(f"SMS Spam Test Accuracy: {accuracy_score(y_test_sms, y_pred_sms):.4f}")
+def main():
+    import gensim.downloader as api
 
-def predict_message_class(model, w2v_model, message):
-    tokens = preprocess_sms(message)
-    vector = avg_word2vec(tokens, w2v_model).reshape(1, -1)
-    pred = model.predict(vector)
-    return 'spam' if pred[0] == 1 else 'ham'
+    df = load_sms()
+    stop_words = load_stop_words()
+    w2v_model = api.load("glove-wiki-gigaword-100")  # downloaded once and cached by gensim
+
+    X = np.vstack([avg_word_vector(preprocess_sms(m, stop_words), w2v_model) for m in df["message"]])
+    y = df["label"].map({"ham": 0, "spam": 1})
+
+    # Stratify so the minority spam class has the same share in train and test.
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=SEED, stratify=y)
+    clf = LogisticRegression(max_iter=1000)
+    clf.fit(X_train, y_train)
+    y_pred = clf.predict(X_test)
+    print(f"SMS Spam Test Accuracy: {accuracy_score(y_test, y_pred):.4f}")
+    # Accuracy alone flatters an imbalanced dataset, so also show per-class precision and recall.
+    print(classification_report(y_test, y_pred, target_names=["ham", "spam"], digits=4))
+
+    for message in ["Congratulations! You won a free ticket, call now to claim", "Are we still on for dinner tonight?"]:
+        print(f"{predict_message_class(clf, w2v_model, stop_words, message):>4}: {message}")
+
+
+if __name__ == "__main__":
+    main()
