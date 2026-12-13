@@ -3,14 +3,17 @@
 [`bert_imdb_sentiment.py`](bert_imdb_sentiment.py) fine-tunes **`bert-base-uncased`** for binary sentiment
 classification on the **IMDb** movie-review dataset with the Hugging Face `Trainer`.
 
-- Loads IMDb with `datasets` (no manual download) and tokenizes to 256 tokens with padding / truncation
-- Trains on a 10,000-review subset for 1 epoch (learning rate 2e-5, batch size 8) and evaluates on 5,000 test reviews
-- Reports **accuracy and F1** during evaluation
+- Loads IMDb with `datasets` (no manual download) and draws **shuffled** subsets of 10,000 training and 5,000 test
+  reviews (seed 42). The IMDb splits are sorted by label, so the first 10,000 rows would all be negative reviews.
+- Tokenizes the subsets to 256 tokens with padding / truncation
+- Trains for 1 epoch (learning rate 2e-5, batch size 8), evaluating every 100 steps
+- Reports **accuracy and F1** (positive class)
 - Saves the fine-tuned model and tokenizer to `./fine_tuned_bert` and runs a sample prediction through a
-  `pipeline("sentiment-analysis")`
+  `pipeline("sentiment-analysis")`, which reports `NEGATIVE` / `POSITIVE` labels
 
+Seeds are fixed with `transformers.set_seed(42)`. Requires `transformers>=4.41` (the `eval_strategy` argument).
 The summary at the end of the script explains the design choices: why Hugging Face, keeping compute manageable with
-small batches and one epoch, and choosing a maximum length that keeps enough review context.
+a small batch size, a data subset and one epoch, and the choice of maximum sequence length.
 
 ```bash
 python bert_imdb_sentiment.py      # a GPU is strongly recommended
