@@ -1,61 +1,82 @@
-# FINAL PROJECT: Next Word Predictor Using Transformers 
+"""FINAL PROJECT: next-word predictor - fine-tune GPT-2 on WikiText-2 and report validation perplexity.
 
-# Requirements: pip install -r ../requirements.txt  (transformers, datasets, torch)
+Requirements: pip install -r ../requirements.txt (transformers, datasets, torch). Downloads the dataset and the model
+on first run; a GPU is strongly recommended.
+"""
 
-from datasets import load_dataset
-from transformers import AutoTokenizer, GPT2LMHeadModel, Trainer, TrainingArguments, pipeline
 import math
 
-dataset = load_dataset("wikitext", "wikitext-2-raw-v1")
-tokenizer = AutoTokenizer.from_pretrained("gpt2")
-if tokenizer.pad_token is None:
-    tokenizer.add_special_tokens({'pad_token': '[PAD]'})
-model = GPT2LMHeadModel.from_pretrained("gpt2")
-model.resize_token_embeddings(len(tokenizer))
+from datasets import load_dataset
+from transformers import AutoTokenizer, GPT2LMHeadModel, Trainer, TrainingArguments, pipeline, set_seed
 
-def tokenize_function(examples):
-    tokenized = tokenizer(
-        examples["text"],
-        truncation=True,
-        padding="max_length",
-        max_length=64,
-    )
-    tokenized["labels"] = [
-        [(token if token != tokenizer.pad_token_id else -100) for token in input_ids]
-        for input_ids in tokenized["input_ids"]
+MODEL_NAME = "gpt2"
+MAX_LENGTH = 64
+SEED = 42
+
+
+def mask_padding(input_ids, attention_mask):
+    """Copy ``input_ids`` as labels, with padded positions set to -100 so the loss ignores them."""
+    return [
+        [token if keep else -100 for token, keep in zip(ids, mask, strict=True)]
+        for ids, mask in zip(input_ids, attention_mask, strict=True)
     ]
-    return tokenized
 
-tokenized_datasets = dataset.map(tokenize_function, batched=True, remove_columns=["text"])
 
-training_args = TrainingArguments(
-    output_dir="./results",
-    per_device_train_batch_size=2,
-    per_device_eval_batch_size=2,
-    num_train_epochs=1,
-    weight_decay=0.01,
-    logging_steps=10,
-    save_steps=10,
-    save_total_limit=2,
-)
+def main():
+    set_seed(SEED)
+    dataset = load_dataset("wikitext", "wikitext-2-raw-v1")
+    # Many of WikiText-2's lines are empty. An empty line would be all padding, i.e. a sequence with no
+    # tokens to predict, which adds nothing to training and can make a batch's loss NaN, so drop those lines.
+    dataset = dataset.filter(lambda example: example["text"].strip() != "")
 
-trainer = Trainer(
-    model=model,
-    args=training_args,
-    train_dataset=tokenized_datasets["train"],
-    eval_dataset=tokenized_datasets["validation"],
-)
-trainer.train()
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    # GPT-2 has no padding token; reuse end-of-text (padding is masked out of attention and loss anyway).
+    tokenizer.pad_token = tokenizer.eos_token
+    model = GPT2LMHeadModel.from_pretrained(MODEL_NAME)
+    model.config.pad_token_id = tokenizer.pad_token_id
 
-eval_results = trainer.evaluate()
-perplexity = math.exp(eval_results["eval_loss"])
-print(f"Perplexity: {perplexity:.2f}")
+    def tokenize(examples):
+        tokenized = tokenizer(examples["text"], truncation=True, padding="max_length", max_length=MAX_LENGTH)
+        tokenized["labels"] = mask_padding(tokenized["input_ids"], tokenized["attention_mask"])
+        return tokenized
 
-generator = pipeline("text-generation", model=model, tokenizer=tokenizer)
+    tokenized_datasets = dataset.map(tokenize, batched=True, remove_columns=["text"])
 
-def predict_next_words(prompt, max_new_tokens=5):
-    result = generator(prompt, max_new_tokens=max_new_tokens, num_return_sequences=1)
-    print("Input:", prompt)
-    print("Prediction:", result[0]["generated_text"])
+    training_args = TrainingArguments(
+        output_dir="./results",
+        per_device_train_batch_size=2,
+        per_device_eval_batch_size=2,
+        num_train_epochs=1,
+        weight_decay=0.01,
+        logging_steps=100,
+        save_strategy="no",  # a 500 MB checkpoint every few steps is not needed for a single epoch
+        seed=SEED,
+        report_to="none",
+    )
+    trainer = Trainer(
+        model=model,
+        args=training_args,
+        train_dataset=tokenized_datasets["train"],
+        eval_dataset=tokenized_datasets["validation"],
+    )
+    trainer.train()
 
-predict_next_words("Machine learning is")
+    eval_results = trainer.evaluate()
+    print(f"Validation loss: {eval_results['eval_loss']:.4f}")
+    print(f"Perplexity: {math.exp(eval_results['eval_loss']):.2f}")
+
+    generator = pipeline("text-generation", model=model, tokenizer=tokenizer)
+
+    def predict_next_words(prompt, max_new_tokens=5):
+        """Greedily continue ``prompt`` by ``max_new_tokens`` tokens and return the full text."""
+        result = generator(prompt, max_new_tokens=max_new_tokens, do_sample=False, num_return_sequences=1)
+        text = result[0]["generated_text"]
+        print("Input:", prompt)
+        print("Prediction:", text)
+        return text
+
+    predict_next_words("Machine learning is")
+
+
+if __name__ == "__main__":
+    main()
