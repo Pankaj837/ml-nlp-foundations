@@ -1,6 +1,6 @@
 # FINAL PROJECT: Next Word Predictor Using Transformers 
 
-!pip install --upgrade transformers datasets --quiet
+# Requirements: pip install -r ../requirements.txt  (transformers, datasets, torch)
 
 from datasets import load_dataset
 from transformers import AutoTokenizer, GPT2LMHeadModel, Trainer, TrainingArguments, pipeline
