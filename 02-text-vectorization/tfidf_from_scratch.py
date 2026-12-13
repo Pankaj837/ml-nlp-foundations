@@ -1,57 +1,68 @@
+"""TF-IDF implemented by hand and compared with scikit-learn's CountVectorizer and TfidfVectorizer.
+
+Manual formula (per document d and term t):
+    TF(t, d)  = count(t, d) / len(d)
+    IDF(t)    = ln(N / df(t))
+    TF-IDF    = TF * IDF
+"""
+
 import math
+
 import numpy as np
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
-# Corpus as provided
-corpus = [
-    'the sun is a star',
-    'the moon is a satellite',
-    'the sun and moon are celestial bodies'
+CORPUS = [
+    "the sun is a star",
+    "the moon is a satellite",
+    "the sun and moon are celestial bodies",
 ]
 
-# --- Manual TF-IDF Implementation ---
+
 def manual_tf_idf(corpus):
-    docs = [doc.split() for doc in corpus]
-    vocab = sorted(set(word for doc in docs for word in doc))
-    N = len(docs)
-    # Document Frequency (DF)
+    """Return (matrix, vocab): rows are documents, columns follow the sorted vocabulary.
+
+    Documents are lower-cased and split on whitespace, so single-letter words such as "a" are kept.
+    """
+    docs = [doc.lower().split() for doc in corpus]
+    vocab = sorted({word for doc in docs for word in doc})
+    n_docs = len(docs)
     df = {word: sum(1 for doc in docs if word in doc) for word in vocab}
-    # TF-IDF Matrix
-    tf_idf_matrix = []
+    idf = {word: math.log(n_docs / df[word]) for word in vocab}
+    matrix = []
     for doc in docs:
         doc_len = len(doc)
-        doc_vector = []
-        for word in vocab:
-            tf = doc.count(word) / doc_len
-            idf = math.log(N / df[word]) if df[word] != 0 else 0
-            doc_vector.append(tf * idf)
-        tf_idf_matrix.append(doc_vector)
-    return np.array(tf_idf_matrix), vocab
+        matrix.append([doc.count(word) / doc_len * idf[word] if doc_len else 0.0 for word in vocab])
+    return np.array(matrix), vocab
 
-manual_tfidf, vocab = manual_tf_idf(corpus)
 
-# --- Scikit-learn CountVectorizer ---
-cv = CountVectorizer()
-bow_matrix = cv.fit_transform(corpus).toarray()
-cv_vocab = cv.get_feature_names_out()
+def sklearn_matrices(corpus):
+    """Fit CountVectorizer and TfidfVectorizer with default settings; return (counts, tfidf, vocab).
 
-# --- Scikit-learn TfidfVectorizer ---
-tfidf = TfidfVectorizer()
-sklearn_tfidf = tfidf.fit_transform(corpus).toarray()
-tfidf_vocab = tfidf.get_feature_names_out()
+    Both use the same default tokenizer, so they share one vocabulary.
+    """
+    counts = CountVectorizer().fit_transform(corpus).toarray()
+    tfidf = TfidfVectorizer()
+    weights = tfidf.fit_transform(corpus).toarray()
+    return counts, weights, list(tfidf.get_feature_names_out())
 
-# --- Output Results ---
-print("=== Vocabulary (Manual) ===")
-print(vocab)
-print("\n=== Manual TF-IDF Matrix ===")
-print(np.round(manual_tfidf, 3))
 
-print("\n=== CountVectorizer Vocabulary ===")
-print(list(cv_vocab))
-print("=== CountVectorizer Matrix ===")
-print(bow_matrix)
+def main():
+    manual, vocab = manual_tf_idf(CORPUS)
+    counts, weights, sk_vocab = sklearn_matrices(CORPUS)
 
-print("\n=== TfidfVectorizer Vocabulary ===")
-print(list(tfidf_vocab))
-print("=== TfidfVectorizer Matrix ===")
-print(np.round(sklearn_tfidf, 3))
+    print("=== Vocabulary (Manual) ===")
+    print(vocab)
+    print("\n=== Manual TF-IDF Matrix ===")
+    print(np.round(manual, 3))
+
+    print("\n=== scikit-learn Vocabulary (CountVectorizer and TfidfVectorizer) ===")
+    print(sk_vocab)
+    print("(the default token_pattern only keeps tokens of 2+ characters, so 'a' is dropped)")
+    print("=== CountVectorizer Matrix ===")
+    print(counts)
+    print("=== TfidfVectorizer Matrix ===")
+    print(np.round(weights, 3))
+
+
+if __name__ == "__main__":
+    main()
