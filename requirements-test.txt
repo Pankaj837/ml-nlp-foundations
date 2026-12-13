@@ -1,0 +1,6 @@
+# Lightweight dependencies for the test suite and CI (no deep-learning stack, no downloads).
+numpy
+pandas
+scikit-learn>=1.2
+pytest
+ruff
