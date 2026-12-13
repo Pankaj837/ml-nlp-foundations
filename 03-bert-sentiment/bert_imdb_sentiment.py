@@ -64,7 +64,6 @@ def main():
         per_device_eval_batch_size=8,
         num_train_epochs=1,
         learning_rate=2e-5,
-        logging_dir="./logs",
         logging_steps=50,
         eval_strategy="steps",  # named evaluation_strategy before transformers 4.41
         eval_steps=100,
