@@ -39,7 +39,7 @@ def main():
     set_seed(SEED)  # makes the classifier-head initialisation and data shuffling reproducible
     print("Using device:", "cuda" if torch.cuda.is_available() else "cpu")
 
-    dataset = load_dataset("imdb")
+    dataset = load_dataset("stanfordnlp/imdb")
     # The IMDb splits are sorted by label (all negative reviews first), so the subsets must be shuffled:
     # taking the first 10,000 / 5,000 rows would give a train and a test set containing only negative reviews.
     train_raw = dataset["train"].shuffle(seed=SEED).select(range(TRAIN_SAMPLES))

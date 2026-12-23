@@ -24,7 +24,7 @@ def mask_padding(input_ids, attention_mask):
 
 def main():
     set_seed(SEED)
-    dataset = load_dataset("wikitext", "wikitext-2-raw-v1")
+    dataset = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1")
     # Many of WikiText-2's lines are empty. An empty line would be all padding, i.e. a sequence with no
     # tokens to predict, which adds nothing to training and can make a batch's loss NaN, so drop those lines.
     dataset = dataset.filter(lambda example: example["text"].strip() != "")
@@ -59,6 +59,8 @@ def main():
         train_dataset=tokenized_datasets["train"],
         eval_dataset=tokenized_datasets["validation"],
     )
+    before = trainer.evaluate()["eval_loss"]
+    print(f"Before fine-tuning: validation loss {before:.4f}, perplexity {math.exp(before):.2f}")
     trainer.train()
 
     eval_results = trainer.evaluate()
