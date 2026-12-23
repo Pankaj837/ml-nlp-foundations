@@ -10,6 +10,17 @@
 - `predict_next_words(prompt)` greedily continues a prompt by 5 tokens through a `text-generation` pipeline, e.g.
   "Machine learning is …"
 
+## Result
+
+| GPT-2 on the validation split | Loss | Perplexity (lower is better) |
+|---|---|---|
+| Before fine-tuning | 4.439 | 84.7 |
+| After 1 epoch | 3.406 | **30.1** |
+
+One run (seed 42, December 2026). Each line is scored on its own and cut to 64 tokens, so these values are not comparable
+with published WikiText-2 perplexities, which use long running context. The fine-tuned model continues "Machine learning
+is" with "a technique that has been".
+
 ```bash
 python gpt2_next_word.py      # a GPU is strongly recommended
 ```

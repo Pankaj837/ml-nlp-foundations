@@ -13,8 +13,8 @@ fine-tuning BERT and GPT-2 with Hugging Face. Each folder is one stage and runs 
 |---|---|---|
 | 01 | [Python & ML basics](01-python-ml-basics/) | NumPy matrix ops, alternate sort, Pandas grading table, Naive Bayes review sentiment, logistic-regression spam filter |
 | 02 | [Text vectorization & embeddings](02-text-vectorization/) | TF-IDF implemented by hand and checked against scikit-learn; GloVe-averaged features for SMS spam and airline-tweet sentiment |
-| 03 | [BERT sentiment analysis](03-bert-sentiment/) | Fine-tuning `bert-base-uncased` on IMDb reviews with the Hugging Face `Trainer` (accuracy + F1) |
-| 04 | [GPT-2 next-word prediction](04-gpt2-next-word/) | Fine-tuning GPT-2 on WikiText-2, perplexity evaluation, next-word generation |
+| 03 | [BERT sentiment analysis](03-bert-sentiment/) | Fine-tuning `bert-base-uncased` on IMDb reviews with the Hugging Face `Trainer`: 91.2% accuracy, F1 0.914 on 5,000 test reviews |
+| 04 | [GPT-2 next-word prediction](04-gpt2-next-word/) | Fine-tuning GPT-2 on WikiText-2 (validation perplexity 84.7 → 30.1), next-word generation |
 
 ## Run it
 
