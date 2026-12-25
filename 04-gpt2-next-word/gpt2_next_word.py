@@ -6,6 +6,7 @@ on first run; a GPU is strongly recommended.
 
 import math
 
+import torch
 from datasets import load_dataset
 from transformers import AutoTokenizer, GPT2LMHeadModel, Trainer, TrainingArguments, pipeline, set_seed
 
@@ -20,6 +21,31 @@ def mask_padding(input_ids, attention_mask):
         [token if keep else -100 for token, keep in zip(ids, mask, strict=True)]
         for ids, mask in zip(input_ids, attention_mask, strict=True)
     ]
+
+
+@torch.no_grad()
+def token_perplexity(model, dataset, batch_size=8):
+    """Perplexity over every predicted token: exp(total negative log-likelihood / number of predicted tokens).
+
+    ``exp(eval_loss)`` from the ``Trainer`` is not this: ``eval_loss`` is the mean of each eval batch's mean token loss,
+    so a batch of short lines counts as much as a batch of long ones. ``dataset`` rows hold equal-length
+    ``input_ids``, ``attention_mask`` and ``labels`` (-100 where there is nothing to predict).
+    """
+    model.eval()
+    total_nll, total_tokens = 0.0, 0
+    for start in range(0, len(dataset), batch_size):
+        rows = [dataset[i] for i in range(start, min(start + batch_size, len(dataset)))]
+        input_ids, attention_mask, labels = (
+            torch.tensor([row[key] for row in rows], device=model.device)
+            for key in ("input_ids", "attention_mask", "labels")
+        )
+        logits = model(input_ids=input_ids, attention_mask=attention_mask).logits[:, :-1]
+        targets = labels[:, 1:]  # token t is predicted from the tokens before it
+        total_nll += torch.nn.functional.cross_entropy(
+            logits.float().transpose(1, 2), targets, ignore_index=-100, reduction="sum"
+        ).item()
+        total_tokens += (targets != -100).sum().item()
+    return math.exp(total_nll / total_tokens)
 
 
 def main():
@@ -59,13 +85,19 @@ def main():
         train_dataset=tokenized_datasets["train"],
         eval_dataset=tokenized_datasets["validation"],
     )
+    validation = tokenized_datasets["validation"]
+    # exp(eval_loss) is what the README's table reports; token perplexity weights every predicted token equally.
     before = trainer.evaluate()["eval_loss"]
-    print(f"Before fine-tuning: validation loss {before:.4f}, perplexity {math.exp(before):.2f}")
+    print(
+        f"Before fine-tuning: validation loss {before:.4f}, exp(eval_loss) {math.exp(before):.2f}, "
+        f"token perplexity {token_perplexity(model, validation):.2f}"
+    )
     trainer.train()
 
     eval_results = trainer.evaluate()
     print(f"Validation loss: {eval_results['eval_loss']:.4f}")
-    print(f"Perplexity: {math.exp(eval_results['eval_loss']):.2f}")
+    print(f"exp(eval_loss): {math.exp(eval_results['eval_loss']):.2f}")
+    print(f"Token perplexity: {token_perplexity(model, validation):.2f}")
 
     generator = pipeline("text-generation", model=model, tokenizer=tokenizer)
 
