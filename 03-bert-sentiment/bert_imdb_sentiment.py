@@ -107,7 +107,7 @@ accuracy along with its F1-score. Once training wrapped up, I saved the fine-tun
 quickly reload them for future predictions.
 
 Rationale and challenges:
-I chose Hugging Face because its tools are robust and let you move seamlessly from data loading to deployment.
+I chose Hugging Face because one library covers loading the data, the tokenizer, the pretrained model and training.
 However, fine-tuning BERT comes with a hefty computational load. To manage this, I used a small batch size, a subset
 of the data and a single epoch to keep training time reasonable. Another hurdle was preserving critical information
 during tokenization: if the maximum length is too short, you risk chopping off important context. I settled on 256
