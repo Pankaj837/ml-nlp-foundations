@@ -3,8 +3,9 @@
 With only ten reviews, a single 80/20 split leaves two test reviews, so its accuracy can only take a few values and
 mostly reflects which reviews landed in the test set. Instead every review is predicted once by a model that did not
 see it (stratified 5-fold cross-validation, so each fold keeps the class balance). The cross-validated
-accuracy is close to chance because held-out reviews share few words with the rest: ten sentences can show how the
-scikit-learn API works, but they cannot measure how well a classifier generalises.
+accuracy is 3/10, below chance: most words the reviews share occur in both classes, so holding a review out leaves
+those words counted more often in the other class. Ten sentences can show how the scikit-learn API works, but they
+cannot measure how well a classifier generalises.
 """
 
 from sklearn.feature_extraction.text import CountVectorizer

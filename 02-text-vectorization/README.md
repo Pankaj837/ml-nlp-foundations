@@ -13,8 +13,12 @@ python tweet_sentiment_glove.py   # needs Tweets.csv next to the script
 ```
 
 The GloVe scripts look for their CSV next to the script (not in the current directory) and stop with a download hint
-if it is missing. The NLTK data and the GloVe vectors are downloaded on the first run. Both use a stratified 80/20
-split with `random_state=42`.
+if it is missing. The NLTK data and the GloVe vectors are downloaded on the first run. Both drop repeated texts and then
+use a stratified 80/20 split with `random_state=42`. Without this step, about 12% of the SMS test messages (22% of the spam
+ones) would also be in the training set.
+
+Read the accuracies against the simplest guess, which both scripts print: always answering "ham" is already right for
+about 87% of the SMS messages. The per-class precision and recall say more.
 
 ## TF-IDF from scratch
 
@@ -67,6 +71,7 @@ manual values are therefore `(sklearn_value − count) / doc_length`; this ident
 
 ### Conclusion
 
-- The manual TF-IDF and scikit-learn's `TfidfVectorizer` disagree most on common words because of smoothing, the
-  `+ 1` in the IDF, raw-count TF and normalisation.
+- The manual TF-IDF and scikit-learn's `TfidfVectorizer` differ on every word, because of smoothing, the `+ 1` in the
+  IDF, raw-count TF and normalisation. The clearest difference is "the", which is in every document: exactly 0 by hand,
+  but 0.373 in scikit-learn.
 - `CountVectorizer` does not account for how informative a word is across the corpus.

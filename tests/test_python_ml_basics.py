@@ -129,3 +129,34 @@ def test_models_on_new_sentences():
 def test_main_runs(module, capsys):
     module.main()
     assert "Cross-validated accuracy" in capsys.readouterr().out
+
+
+def test_cross_validated_scores_quoted_in_the_readme():
+    """Also fails if a text is predicted by a model that saw it: those predictions would all be right."""
+    correct = [sum(m.cross_validated_predictions(t, m.LABELS) == np.array(m.LABELS)) for m, t in
+               ((q4, q4.REVIEWS), (q5, q5.TEXTS))]
+    assert correct == [3, 6]
+
+
+def test_shared_words_of_the_q4_reviews():
+    vectorizer = q4.CountVectorizer()
+    present = vectorizer.fit_transform(q4.REVIEWS).toarray() > 0
+    positive = np.array(q4.LABELS) == 1
+    shared = present.sum(axis=0) > 1
+    in_both = present[positive].any(axis=0) & present[~positive].any(axis=0)
+    assert (shared.sum(), (shared & in_both).sum()) == (12, 10)
+
+
+def test_a_missing_mark_is_not_a_zero():
+    df = pd.DataFrame({"Name": ["Ann", "Bob"], "Math": [95, 80], "Physics": [95, 80], "Chemistry": [None, 80]})
+    graded = grade_table(df)
+    assert graded["Total"].isna().tolist() == graded["Grade"].isna().tolist() == [True, False]
+    assert graded["Grade"][1] == "B"
+
+
+def test_naive_bayes_adds_one_to_every_count():
+    model = q4.build_model().fit(q4.REVIEWS, q4.LABELS)
+    vectorizer, classifier = model[0], model[-1]
+    n_words = vectorizer.transform(q4.REVIEWS[5:]).sum()  # all words of the negative reviews
+    unseen = classifier.feature_log_prob_[0, vectorizer.vocabulary_["masterpiece"]]  # never in a negative review
+    assert np.exp(unseen) == pytest.approx(1 / (n_words + len(vectorizer.vocabulary_)))

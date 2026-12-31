@@ -27,8 +27,9 @@ def mask_padding(input_ids, attention_mask):
 def token_perplexity(model, dataset, batch_size=8):
     """Perplexity over every predicted token: exp(total negative log-likelihood / number of predicted tokens).
 
-    ``exp(eval_loss)`` from the ``Trainer`` is not this: ``eval_loss`` is the mean of each eval batch's mean token loss,
-    so a batch of short lines counts as much as a batch of long ones. ``dataset`` rows hold equal-length
+    ``exp(eval_loss)`` from the ``Trainer`` is not this: ``eval_loss`` averages over eval batches, so a batch of short
+    lines counts as much as a batch of long ones, and it divides by all labels of a line, including the first token,
+    which is never predicted. ``dataset`` rows hold equal-length
     ``input_ids``, ``attention_mask`` and ``labels`` (-100 where there is nothing to predict).
     """
     model.eval()
@@ -86,7 +87,7 @@ def main():
         eval_dataset=tokenized_datasets["validation"],
     )
     validation = tokenized_datasets["validation"]
-    # exp(eval_loss) is what the README's table reports; token perplexity weights every predicted token equally.
+    # Token perplexity is the result to quote; exp(eval_loss) is printed to show how far it is from it.
     before = trainer.evaluate()["eval_loss"]
     print(
         f"Before fine-tuning: validation loss {before:.4f}, exp(eval_loss) {math.exp(before):.2f}, "

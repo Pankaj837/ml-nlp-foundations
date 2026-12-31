@@ -22,10 +22,10 @@ DATA_URL = "https://raw.githubusercontent.com/satyajeetkrjha/kaggle-Twitter-US-A
 SEED = 42
 
 CONTRACTIONS = {
-    "don't": "do not",
     "can't": "cannot",
+    "won't": "will not",
+    "n't": " not",  # don't, isn't, didn't, wasn't, ...; after the two irregular forms above
     "i'm": "i am",
-    "isn't": "is not",
     "it's": "it is",
     "i've": "i have",
 }
@@ -39,7 +39,7 @@ def load_stop_words():
     from nltk.corpus import stopwords
 
     nltk.download("stopwords", quiet=True)
-    return {w for w in stopwords.words("english") if w not in NEGATIONS and not w.endswith("n't")}
+    return {w.replace("'", "") for w in stopwords.words("english") if w not in NEGATIONS and not w.endswith("n't")}
 
 
 def load_lemmatizer():
@@ -56,7 +56,9 @@ def preprocess_tweet(text, stop_words, lemmatize=lambda word: word):
     # Expand contractions before punctuation is stripped; afterwards "don't" would already be "dont".
     for contraction, expansion in CONTRACTIONS.items():
         text = text.replace(contraction, expansion)
-    text = re.sub(r"http\S+|@\w+|#\w+|[^\w\s]", "", text)
+    text = re.sub(r"http\S+|@\w+|#\w+", " ", text)
+    # Drop other apostrophes, and turn punctuation into spaces so that "late...again" stays two words.
+    text = re.sub(r"[^\w\s]", " ", text.replace("'", ""))
     return [lemmatize(word) for word in text.split() if word not in stop_words]
 
 
@@ -78,7 +80,7 @@ def load_tweets(path=DATA_PATH):
 def main():
     import gensim.downloader as api
 
-    df = load_tweets()
+    df = load_tweets().drop_duplicates("text")  # a repeated tweet could land in both train and test
     stop_words = load_stop_words()
     lemmatize = load_lemmatizer().lemmatize
     w2v_model = api.load("glove-twitter-25")  # downloaded once and cached by gensim
@@ -95,7 +97,8 @@ def main():
     clf = LogisticRegression(max_iter=1000)
     clf.fit(X_train, y_train)
     y_pred = clf.predict(X_test)
-    print(f"Twitter Sentiment Test Accuracy: {accuracy_score(y_test, y_pred):.4f}")
+    majority = y_test.value_counts(normalize=True).max()
+    print(f"Twitter Sentiment Test Accuracy: {accuracy_score(y_test, y_pred):.4f} (most common class: {majority:.4f})")
     print(classification_report(y_test, y_pred, digits=4))
 
     for tweet in ["@united thanks for the great service, smooth flight!", "@united my bag is lost and nobody helps"]:

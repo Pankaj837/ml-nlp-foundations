@@ -18,19 +18,23 @@ DATA_PATH = Path(__file__).resolve().parent / "spam.csv"
 SEED = 42
 
 
+def strip_punctuation(text):
+    """Drop apostrophes ("don't" -> "dont") and turn other punctuation into spaces ("a...b" -> "a   b")."""
+    return re.sub(r"[^\w\s]", " ", re.sub(r"['’]", "", text))
+
+
 def load_stop_words():
-    """English stop words from NLTK as a set (fast membership tests)."""
+    """English stop words from NLTK as a set, without apostrophes ("dont"), as ``preprocess_sms`` leaves them."""
     import nltk
     from nltk.corpus import stopwords
 
     nltk.download("stopwords", quiet=True)
-    return set(stopwords.words("english"))
+    return {strip_punctuation(word) for word in stopwords.words("english")}
 
 
 def preprocess_sms(text, stop_words):
     """Lower-case, strip punctuation, split on whitespace and drop stop words."""
-    text = re.sub(r"[^\w\s]", "", text.lower())
-    return [word for word in text.split() if word not in stop_words]
+    return [word for word in strip_punctuation(text.lower()).split() if word not in stop_words]
 
 
 def avg_word_vector(tokens, model):
@@ -62,7 +66,7 @@ def predict_message_class(clf, w2v_model, stop_words, message):
 def main():
     import gensim.downloader as api
 
-    df = load_sms()
+    df = load_sms().drop_duplicates("message")  # a repeated message could land in both train and test
     stop_words = load_stop_words()
     w2v_model = api.load("glove-wiki-gigaword-100")  # downloaded once and cached by gensim
 
@@ -74,7 +78,7 @@ def main():
     clf = LogisticRegression(max_iter=1000)
     clf.fit(X_train, y_train)
     y_pred = clf.predict(X_test)
-    print(f"SMS Spam Test Accuracy: {accuracy_score(y_test, y_pred):.4f}")
+    print(f"SMS Spam Test Accuracy: {accuracy_score(y_test, y_pred):.4f} (always 'ham': {(y_test == 0).mean():.4f})")
     # Accuracy alone flatters an imbalanced dataset, so also show per-class precision and recall.
     print(classification_report(y_test, y_pred, target_names=["ham", "spam"], digits=4))
 
