@@ -14,7 +14,7 @@ fine-tuning BERT and GPT-2 with Hugging Face. Each folder is one stage and runs 
 | 01 | [Python & ML basics](01-python-ml-basics/) | NumPy matrix ops, alternate sort, Pandas grading table, Naive Bayes review sentiment, logistic-regression spam filter |
 | 02 | [Text vectorization & embeddings](02-text-vectorization/) | TF-IDF implemented by hand and checked against scikit-learn; GloVe-averaged features for SMS spam and airline-tweet sentiment |
 | 03 | [BERT sentiment analysis](03-bert-sentiment/) | Fine-tuning `bert-base-uncased` on IMDb reviews with the Hugging Face `Trainer`: 91.2% accuracy, F1 0.914 on 5,000 test reviews |
-| 04 | [GPT-2 next-word prediction](04-gpt2-next-word/) | Fine-tuning GPT-2 on WikiText-2 (validation `exp(eval_loss)` 84.7 → 30.1), next-word generation |
+| 04 | [GPT-2 next-word prediction](04-gpt2-next-word/) | Fine-tuning GPT-2 on WikiText-2 (validation perplexity 81.7 → 35.1), next-word generation |
 
 ## Run it
 
@@ -33,7 +33,7 @@ Stages 03 and 04 download their datasets and models from the Hugging Face Hub on
 ## Tests
 
 The lightweight parts (stage 01 and stage 02's TF-IDF and preprocessing helpers) are covered by fast `pytest` tests
-that need no downloads. CI runs `ruff check .` and `pytest -q` on Python 3.11.
+that need no downloads. The two stage 04 helper tests need `transformers` and `datasets`, so CI skips them. CI runs `ruff check .` and `pytest -q` on Python 3.11.
 
 ```bash
 pip install -r requirements-test.txt

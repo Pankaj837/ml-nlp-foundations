@@ -33,5 +33,5 @@ def test_token_perplexity_weights_every_token_equally():
     expected = math.exp((7 * line_losses[0] + 1 * line_losses[1]) / 8)
     assert token_perplexity(model, rows, batch_size=1) == pytest.approx(expected, rel=1e-5)
     assert token_perplexity(model, rows, batch_size=2) == pytest.approx(expected, rel=1e-5)
-    # exp of the mean of per-batch mean losses (what exp(eval_loss) is) gives a different number.
+    # exp of the mean of per-batch mean losses gives a different number.
     assert math.exp(sum(line_losses) / 2) != pytest.approx(expected, rel=1e-3)

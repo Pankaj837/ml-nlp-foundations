@@ -13,17 +13,20 @@
 
 ## Result
 
-| GPT-2 on the validation split | Loss | exp(loss) (lower is better) |
+| GPT-2 on the validation split | Perplexity (lower is better) | `exp(eval_loss)` |
 |---|---|---|
-| Before fine-tuning | 4.439 | 84.7 |
-| After 1 epoch | 3.406 | **30.1** |
+| Before fine-tuning | 81.7 | 84.7 |
+| After 1 epoch | **35.1** | 30.1 |
 
-One run (seed 42, December 2026). These are `exp(eval_loss)` from the `Trainer`, not per-token perplexity:
-`eval_loss` is the mean, over validation batches of 2 lines, of each batch's mean token loss, so a batch of two short
-lines counts as much as a batch of two long ones. The script now also prints the token-weighted perplexity, which was
-not measured for this run. Each line is scored on its own and cut to 64 tokens, so these values are not comparable
-with published WikiText-2 perplexities, which use long running context. The fine-tuned model continues "Machine learning
-is" with "a technique that has been".
+One run (seed 42, December 2026; about 20 minutes on a laptop RTX 3050). Perplexity is taken over all 106,813 predicted
+tokens. `exp(eval_loss)` from the `Trainer` is a different number and should not be quoted as perplexity: its
+`eval_loss` averages over batches of 2 lines, so short lines count as much as long ones, and divides by all tokens of a
+line, including the first one, which is never predicted. The first makes the untuned model look worse here, the second
+makes every loss look smaller.
+
+Each line is scored on its own and cut to 64 tokens. That cuts 57% of the validation lines and keeps only 44% of their
+tokens, so these values are not comparable with published WikiText-2 perplexities, which use long running context. The
+fine-tuned model continues "Machine learning is" with "a technique that has been".
 
 ```bash
 python gpt2_next_word.py      # a GPU is strongly recommended

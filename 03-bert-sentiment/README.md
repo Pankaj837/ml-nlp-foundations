@@ -20,6 +20,10 @@ classification on the **IMDb** movie-review dataset with the Hugging Face `Train
 One run (seed 42, December 2026), scored after the full epoch. It took about 30 minutes on a laptop RTX 3050 (6 GB),
 including the evaluations every 100 steps.
 
+For comparison, always answering "positive" gives accuracy 50.1% and F1 0.668 on these 5,000 reviews. With this many
+reviews the accuracy is uncertain by about ±0.8 points (95%), not counting the variation between training seeds. 43% of
+the test reviews are longer than 256 tokens and are cut, so the model never sees their end.
+
 ## Notes
 
 Seeds are fixed with `transformers.set_seed(42)`. Requires `transformers>=4.41` (the `eval_strategy` argument).

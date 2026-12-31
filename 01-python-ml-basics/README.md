@@ -17,7 +17,9 @@ are covered by the tests in [`tests/`](../tests/), and only prints when run dire
 
 **A note on Q4 and Q5.** Ten or twelve sentences are far too few to measure how well a classifier generalises: an
 80/20 split would leave two or three test sentences. The scripts therefore use stratified 5-fold cross-validation, so
-every sentence is predicted once by a model that never saw it. That cross-validated accuracy comes out around chance
-level, because the held-out sentences share few words with the rest. The scripts are a demonstration of the
+every sentence is predicted once by a model that never saw it. Q5 gets 6 of 12 right, which is chance level.
+Q4 gets only 3 of 10, below chance, and other fold seeds give about the same: 10 of the 12 words that its reviews share
+("movie", "acting", "was", ...) occur in both classes, so holding a review out leaves these words counted more often in
+the other class and pulls the prediction the wrong way. The scripts are a demonstration of the
 scikit-learn workflow (vectorize, fit, predict), and finish by applying a model trained on all the sentences to two
 new ones.
